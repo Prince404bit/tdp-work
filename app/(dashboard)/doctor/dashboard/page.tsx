@@ -130,7 +130,7 @@ export default async function DoctorDashboardPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate">{op.patient.user.name}</p>
-                      <p className="text-xs text-muted-foreground">{op.operationType} · {formatDateTime(op.scheduledAt)}</p>
+                      <p className="text-xs text-muted-foreground">{op.title} · {formatDateTime(op.scheduledAt)}</p>
                     </div>
                     <StatusBadge status={op.status} />
                   </div>

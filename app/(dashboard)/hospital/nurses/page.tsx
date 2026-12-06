@@ -21,8 +21,9 @@ export default async function HospitalNursesPage() {
   const dutyMap = Object.fromEntries(nurseDuties.map((d) => [d.nurseId!, d]));
 
   const byDept = allNurses.reduce<Record<string, typeof allNurses>>((acc, n) => {
-    if (!acc[n.department]) acc[n.department] = [];
-    acc[n.department].push(n);
+    const dept = n.department ?? "Unassigned";
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(n);
     return acc;
   }, {});
 

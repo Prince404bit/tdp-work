@@ -53,7 +53,10 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
   ],
   HOSPITAL: [
     { label: "Overview", href: "/hospital/dashboard", icon: LayoutDashboard },
+    { label: "Departments", href: "/hospital/departments", icon: Building2 },
+    { label: "Register Patient", href: "/hospital/register", icon: Users },
     { label: "Patients", href: "/hospital/patients", icon: Users },
+    { label: "Operations", href: "/hospital/operations", icon: Scissors },
     { label: "Wards", href: "/hospital/wards", icon: Bed },
     { label: "Doctors", href: "/hospital/doctors", icon: UserCheck },
     { label: "Nurses", href: "/hospital/nurses", icon: UserCog },

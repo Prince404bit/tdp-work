@@ -32,7 +32,8 @@ export const medicalRecordRepository = {
     patientId: string,
     doctorId: string | null,
     data: CreateMedicalRecordInput,
-    file?: { url: string; key: string; name: string; size: number; mimeType: string }
+    file?: { url: string; key: string; name: string; size: number; mimeType: string },
+    meta?: { hospitalName?: string; bookingId?: string }
   ) {
     return prisma.medicalRecord.create({
       data: {
@@ -48,6 +49,8 @@ export const medicalRecordRepository = {
         fileName: file?.name,
         fileSize: file?.size,
         mimeType: file?.mimeType,
+        hospitalName: meta?.hospitalName,
+        bookingId: meta?.bookingId,
       },
     });
   },

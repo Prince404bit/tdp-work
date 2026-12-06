@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await auth();
     if (!session) return unauthorized();
-    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR" && session.user.role !== "NURSE") return forbidden();
+    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR" && session.user.role !== "NURSE" && session.user.role !== "HOSPITAL") return forbidden();
 
     const type = req.nextUrl.searchParams.get("type") as WardType | null;
     const data = type ? await wardRepository.findByType(type) : await wardRepository.findAllWithRooms();
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     if (!session) return unauthorized();
-    if (session.user.role !== "ADMIN") return forbidden();
+    if (session.user.role !== "ADMIN" && session.user.role !== "HOSPITAL") return forbidden();
 
     const body = await req.json();
     const { action } = body;

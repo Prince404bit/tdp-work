@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await auth();
     if (!session) return unauthorized();
-    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR" && session.user.role !== "NURSE") return forbidden();
+    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR" && session.user.role !== "NURSE" && session.user.role !== "HOSPITAL") return forbidden();
 
     const department = req.nextUrl.searchParams.get("department");
     const dateStr = req.nextUrl.searchParams.get("date");
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     if (!doctorId && !nurseId) return badRequest("doctorId or nurseId required");
 
     const duty = await dutyRepository.create({
+      userId: doctorId ?? nurseId ?? session.user.id,
       doctorId,
       nurseId,
       department,

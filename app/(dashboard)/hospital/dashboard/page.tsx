@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Users, UserCheck, UserCog, Bed, Siren, Stethoscope,
-  ArrowRight, Clock, Building2,
+  ArrowRight, Clock, Building2, Scissors,
 } from "lucide-react";
 import { formatDate, getInitials } from "@/utils/helpers";
 
@@ -25,7 +25,7 @@ export default async function HospitalDashboardPage() {
   const todayEnd = new Date(); todayEnd.setHours(23, 59, 59, 999);
 
   const [
-    totalPatients, totalDoctors, allNurses, allWards, todayDuties, todayVisits,
+    totalPatients, totalDoctors, allNurses, allWards, todayDuties, todayVisits, todayOps,
   ] = await Promise.all([
     prisma.patient.count(),
     prisma.doctor.count({ where: { isVerified: true } }),
@@ -36,6 +36,10 @@ export default async function HospitalDashboardPage() {
       where: { scheduledAt: { gte: todayStart, lte: todayEnd }, status: { in: ["PENDING", "CONFIRMED"] } },
       include: { patient: { include: { user: true } }, doctor: { include: { user: true } } },
       orderBy: { scheduledAt: "asc" },
+    }),
+    prisma.operation.findMany({
+      where: { scheduledAt: { gte: todayStart, lte: todayEnd }, status: { in: ["SCHEDULED", "IN_PROGRESS"] } },
+      include: { patient: { include: { user: true } }, doctor: { include: { user: true } } },
     }),
   ]);
 
@@ -54,9 +58,15 @@ export default async function HospitalDashboardPage() {
     return acc;
   }, {});
 
-  const nursesByDept = allNurses.reduce<Record<string, typeof allNurses>>((acc, n) => {
-    if (!acc[n.department]) acc[n.department] = [];
-    acc[n.department].push(n);
+  const doctorDuties = todayDuties.filter((d) => d.doctorId);
+  const nurseDuties = todayDuties.filter((d) => d.nurseId);
+
+  const opMap = Object.fromEntries(todayOps.map((o) => [o.doctorId, o]));
+  const doctorDutyMap = Object.fromEntries(doctorDuties.map((d) => [d.doctorId!, d]));
+
+  const visitsByDeptCount = todayVisits.reduce<Record<string, number>>((acc, a) => {
+    const dept = a.doctor.specialization;
+    acc[dept] = (acc[dept] ?? 0) + 1;
     return acc;
   }, {});
 
@@ -67,8 +77,22 @@ export default async function HospitalDashboardPage() {
     return acc;
   }, {});
 
-  const doctorDuties = todayDuties.filter((d) => d.doctorId);
-  const nurseDuties = todayDuties.filter((d) => d.nurseId);
+  const nursesByDept = allNurses.reduce<Record<string, typeof allNurses>>((acc, n) => {
+    const dept = n.department ?? "Unassigned";
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(n);
+    return acc;
+  }, {});
+
+  function getDoctorAvailability(doctorId: string): { label: string; className: string } {
+    const op = opMap[doctorId];
+    const duty = doctorDutyMap[doctorId];
+    if (op?.status === "IN_PROGRESS") return { label: "Unavailable", className: "bg-red-100 text-red-700" };
+    if (duty) return { label: "On Duty", className: "bg-blue-100 text-blue-700" };
+    const hasAppts = todayVisits.some((a) => a.doctorId === doctorId);
+    if (hasAppts) return { label: "Available", className: "bg-emerald-100 text-emerald-700" };
+    return { label: "Off Duty", className: "bg-slate-100 text-slate-600" };
+  }
 
   const SHIFT_COLOR: Record<string, string> = {
     MORNING: "bg-amber-100 text-amber-700",
@@ -285,34 +309,57 @@ export default async function HospitalDashboardPage() {
         </Card>
       </div>
 
-      {/* Dept-wise doctors */}
+      {/* Dept-wise doctors with availability */}
       <Card>
         <CardHeader className="pb-3">
           <SectionHeader
-            title={`Doctors by Department (${allDoctors.length})`}
+            title={`Departments & Doctors (${allDoctors.length})`}
             action={
               <Button asChild variant="ghost" size="sm" className="text-xs h-7">
-                <Link href="/hospital/doctors">All <ArrowRight className="ml-1 h-3 w-3" /></Link>
+                <Link href="/hospital/departments">All Depts <ArrowRight className="ml-1 h-3 w-3" /></Link>
               </Button>
             }
           />
         </CardHeader>
         <CardContent>
           {Object.entries(doctorsByDept).map(([dept, doctors]) => (
-            <div key={dept} className="mb-4">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{dept} ({doctors.length})</p>
+            <div key={dept} className="mb-5">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  {dept} · {doctors.length} doctor{doctors.length !== 1 ? "s" : ""}
+                  {visitsByDeptCount[dept] ? ` · ${visitsByDeptCount[dept]} patient${visitsByDeptCount[dept] !== 1 ? "s" : ""} today` : ""}
+                </p>
+                <Button asChild variant="ghost" size="sm" className="text-xs h-6 px-2">
+                  <Link href={`/hospital/departments/${encodeURIComponent(dept)}`}>Details</Link>
+                </Button>
+              </div>
               <div className="grid gap-1.5 sm:grid-cols-2">
-                {doctors.map((d) => (
-                  <div key={d.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
-                    <Avatar className="h-7 w-7">
-                      <AvatarFallback className="text-[10px] bg-emerald-100 text-emerald-700">{getInitials(d.user.name ?? "D")}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">Dr. {d.user.name}</p>
-                      <p className="text-[10px] font-mono text-muted-foreground">#{d.licenseNumber}</p>
+                {doctors.map((d) => {
+                  const avail = getDoctorAvailability(d.id);
+                  const op = opMap[d.id];
+                  const duty = doctorDutyMap[d.id];
+                  return (
+                    <div key={d.id} className="flex items-center gap-2 rounded-lg border px-3 py-2">
+                      <Avatar className="h-7 w-7">
+                        <AvatarFallback className="text-[10px] bg-emerald-100 text-emerald-700">{getInitials(d.user.name ?? "D")}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium truncate">Dr. {d.user.name}</p>
+                        {op && (
+                          <p className="text-[10px] text-orange-600 flex items-center gap-0.5 truncate">
+                            <Scissors className="h-2.5 w-2.5" />{op.patient.user.name}
+                          </p>
+                        )}
+                        {!op && duty && (
+                          <p className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                            <Clock className="h-2.5 w-2.5" />{duty.shift}
+                          </p>
+                        )}
+                      </div>
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${avail.className}`}>{avail.label}</span>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}

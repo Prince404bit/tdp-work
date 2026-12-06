@@ -18,14 +18,16 @@ export default async function HospitalDutiesPage() {
   const nurseDuties = duties.filter((d) => d.nurseId);
 
   const byDeptDoctor = doctorDuties.reduce<Record<string, typeof doctorDuties>>((acc, d) => {
-    if (!acc[d.department]) acc[d.department] = [];
-    acc[d.department].push(d);
+    const dept = d.department ?? "Unassigned";
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(d);
     return acc;
   }, {});
 
   const byDeptNurse = nurseDuties.reduce<Record<string, typeof nurseDuties>>((acc, d) => {
-    if (!acc[d.department]) acc[d.department] = [];
-    acc[d.department].push(d);
+    const dept = d.department ?? "Unassigned";
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(d);
     return acc;
   }, {});
 

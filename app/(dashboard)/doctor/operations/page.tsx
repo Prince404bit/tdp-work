@@ -24,8 +24,7 @@ function OperationCard({ op }: { op: Operation }) {
           </span>
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
-          {op.operationType} · {formatDateTime(op.scheduledAt)}
-          {op.wardAdmission?.room && ` · Room ${op.wardAdmission.room.roomNumber}`}
+          {op.title} · {formatDateTime(op.scheduledAt)}
         </p>
         {op.notes && <p className="text-xs text-muted-foreground mt-0.5 italic">{op.notes}</p>}
       </div>

@@ -310,6 +310,158 @@ async function main() {
 
   console.log("✅ Dose logs created");
 
+  // ─── Wards & Rooms ──────────────────────────────────────────────────────────
+
+  const icuWard = await prisma.ward.upsert({
+    where: { id: "ward-icu-001" },
+    update: {},
+    create: { id: "ward-icu-001", name: "ICU Ward A", type: "ICU", capacity: 6 },
+  });
+  const normalWard = await prisma.ward.upsert({
+    where: { id: "ward-normal-001" },
+    update: {},
+    create: { id: "ward-normal-001", name: "General Ward B", type: "NORMAL", capacity: 10 },
+  });
+  const emergencyWard = await prisma.ward.upsert({
+    where: { id: "ward-emergency-001" },
+    update: {},
+    create: { id: "ward-emergency-001", name: "Emergency Ward C", type: "EMERGENCY", capacity: 8 },
+  });
+
+  const icuRoom1 = await prisma.room.upsert({
+    where: { wardId_roomNumber: { wardId: icuWard.id, roomNumber: "101" } },
+    update: {},
+    create: { wardId: icuWard.id, roomNumber: "101", floor: 1, capacity: 2 },
+  });
+  const icuRoom2 = await prisma.room.upsert({
+    where: { wardId_roomNumber: { wardId: icuWard.id, roomNumber: "102" } },
+    update: {},
+    create: { wardId: icuWard.id, roomNumber: "102", floor: 1, capacity: 2 },
+  });
+  const normalRoom1 = await prisma.room.upsert({
+    where: { wardId_roomNumber: { wardId: normalWard.id, roomNumber: "201" } },
+    update: {},
+    create: { wardId: normalWard.id, roomNumber: "201", floor: 2, capacity: 3 },
+  });
+  const normalRoom2 = await prisma.room.upsert({
+    where: { wardId_roomNumber: { wardId: normalWard.id, roomNumber: "202" } },
+    update: {},
+    create: { wardId: normalWard.id, roomNumber: "202", floor: 2, capacity: 3 },
+  });
+  const emergencyRoom1 = await prisma.room.upsert({
+    where: { wardId_roomNumber: { wardId: emergencyWard.id, roomNumber: "301" } },
+    update: {},
+    create: { wardId: emergencyWard.id, roomNumber: "301", floor: 3, capacity: 2 },
+  });
+
+  console.log("✅ Wards & rooms created");
+
+  // ─── Nurses ───────────────────────────────────────────────────────────────
+
+  const nurseUsers = await Promise.all([
+    prisma.user.upsert({
+      where: { email: "nurse.sara@healthcare.app" },
+      update: {},
+      create: { name: "Sara Wilson", email: "nurse.sara@healthcare.app", password: await hash("Nurse@123456"), role: "NURSE", emailVerified: new Date() },
+    }),
+    prisma.user.upsert({
+      where: { email: "nurse.meena@healthcare.app" },
+      update: {},
+      create: { name: "Meena Iyer", email: "nurse.meena@healthcare.app", password: await hash("Nurse@123456"), role: "NURSE", emailVerified: new Date() },
+    }),
+    prisma.user.upsert({
+      where: { email: "nurse.john@healthcare.app" },
+      update: {},
+      create: { name: "John Mathew", email: "nurse.john@healthcare.app", password: await hash("Nurse@123456"), role: "NURSE", emailVerified: new Date() },
+    }),
+  ]);
+
+  const nurseProfiles = await Promise.all([
+    prisma.nurse.upsert({
+      where: { userId: nurseUsers[0].id },
+      update: {},
+      create: { userId: nurseUsers[0].id, phone: "+91 98001 11001", department: "Cardiology", shift: "MORNING", licenseNumber: "NUR-2024-001", qualification: "B.Sc Nursing", isActive: true },
+    }),
+    prisma.nurse.upsert({
+      where: { userId: nurseUsers[1].id },
+      update: {},
+      create: { userId: nurseUsers[1].id, phone: "+91 98001 11002", department: "Pediatrics", shift: "AFTERNOON", licenseNumber: "NUR-2024-002", qualification: "B.Sc Nursing", isActive: true },
+    }),
+    prisma.nurse.upsert({
+      where: { userId: nurseUsers[2].id },
+      update: {},
+      create: { userId: nurseUsers[2].id, phone: "+91 98001 11003", department: "General Practice", shift: "NIGHT", licenseNumber: "NUR-2024-003", qualification: "GNM", isActive: true },
+    }),
+  ]);
+
+  console.log("✅ Nurses created");
+
+  // ─── Ward Admissions ──────────────────────────────────────────────────────
+
+  await prisma.wardAdmission.createMany({
+    data: [
+      { patientId: patientProfiles[0].id, roomId: icuRoom1.id, category: "ICU", status: "ADMITTED", notes: "Post cardiac surgery monitoring" },
+      { patientId: patientProfiles[1].id, roomId: icuRoom2.id, category: "ICU", status: "ADMITTED", notes: "Critical care observation" },
+      { patientId: patientProfiles[2].id, roomId: normalRoom1.id, category: "NORMAL_WARD", status: "ADMITTED", notes: "Recovery after procedure" },
+      { patientId: patientProfiles[3].id, roomId: emergencyRoom1.id, category: "EMERGENCY", status: "ADMITTED", notes: "Acute abdominal pain" },
+    ],
+    skipDuplicates: true,
+  });
+
+  console.log("✅ Ward admissions created");
+
+  // ─── Operations ───────────────────────────────────────────────────────────
+
+  await prisma.operation.createMany({
+    data: [
+      {
+        patientId: patientProfiles[0].id, doctorId: doctorProfiles[0].id,
+        title: "Coronary Angioplasty", description: "Balloon angioplasty to open blocked artery",
+        scheduledAt: new Date(now.getTime() + 1 * 60 * 60 * 1000), duration: 120,
+        status: "IN_PROGRESS", notes: "Patient prepped and ready",
+      },
+      {
+        patientId: patientProfiles[2].id, doctorId: doctorProfiles[0].id,
+        title: "Cardiac Catheterization", description: "Diagnostic procedure for heart condition",
+        scheduledAt: new Date(now.getTime() + 4 * 60 * 60 * 1000), duration: 90,
+        status: "SCHEDULED", notes: "Scheduled for afternoon",
+      },
+      {
+        patientId: patientProfiles[3].id, doctorId: doctorProfiles[1].id,
+        title: "Appendectomy", description: "Removal of inflamed appendix",
+        scheduledAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000), duration: 60,
+        status: "COMPLETED", notes: "Successful. Patient recovering.",
+      },
+      {
+        patientId: patientProfiles[1].id, doctorId: doctorProfiles[2].id,
+        title: "Tonsillectomy", description: "Removal of tonsils",
+        scheduledAt: new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000), duration: 45,
+        status: "SCHEDULED", notes: "Pre-op assessment done",
+      },
+    ],
+    skipDuplicates: true,
+  });
+
+  console.log("✅ Operations created");
+
+  // ─── Daily Duties ─────────────────────────────────────────────────────────
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+
+  await prisma.dailyDuty.createMany({
+    data: [
+      { userId: doctorUsers[0].id, doctorId: doctorProfiles[0].id, date: today, shift: "MORNING", department: "Cardiology", notes: "ICU rounds + OPD" },
+      { userId: doctorUsers[1].id, doctorId: doctorProfiles[1].id, date: today, shift: "MORNING", department: "General Practice", notes: "OPD duty" },
+      { userId: doctorUsers[2].id, doctorId: doctorProfiles[2].id, date: today, shift: "AFTERNOON", department: "Pediatrics", notes: "Pediatric ward rounds" },
+      { userId: nurseUsers[0].id, nurseId: nurseProfiles[0].id, date: today, shift: "MORNING", department: "Cardiology", notes: "ICU monitoring" },
+      { userId: nurseUsers[1].id, nurseId: nurseProfiles[1].id, date: today, shift: "AFTERNOON", department: "Pediatrics", notes: "Ward assistance" },
+      { userId: nurseUsers[2].id, nurseId: nurseProfiles[2].id, date: today, shift: "NIGHT", department: "General Practice", notes: "Night shift coverage" },
+    ],
+    skipDuplicates: true,
+  });
+
+  console.log("✅ Daily duties created");
+
   // ─── Doctor Slots ─────────────────────────────────────────────────────────
 
   const slots = [];
@@ -367,6 +519,11 @@ async function main() {
   console.log("  priya@healthcare.app  / Patient@123456");
   console.log("  ravi@healthcare.app   / Patient@123456");
   console.log("  sneha@healthcare.app  / Patient@123456");
+  console.log("───────────────────────────────────────────────────");
+  console.log("  NURSES");
+  console.log("  nurse.sara@healthcare.app   / Nurse@123456  (Cardiology)");
+  console.log("  nurse.meena@healthcare.app  / Nurse@123456  (Pediatrics)");
+  console.log("  nurse.john@healthcare.app   / Nurse@123456  (General Practice)");
   console.log("═══════════════════════════════════════════════════\n");
 }
 

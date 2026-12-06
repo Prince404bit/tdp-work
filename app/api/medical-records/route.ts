@@ -32,6 +32,13 @@ export async function GET(req: NextRequest) {
       return paginate(data, total, parsed.data.page, parsed.data.pageSize);
     }
 
+    if (session.user.role === "HOSPITAL" || session.user.role === "ADMIN") {
+      const patientId = searchParams.get("patientId");
+      if (!patientId) return badRequest("patientId required");
+      const [data, total] = await medicalRecordRepository.findByPatient(patientId, parsed.data.page, parsed.data.pageSize, type ?? undefined);
+      return paginate(data, total, parsed.data.page, parsed.data.pageSize);
+    }
+
     return forbidden();
   } catch (e) {
     return serverError(e);
@@ -42,7 +49,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     if (!session) return unauthorized();
-    if (!["PATIENT", "DOCTOR"].includes(session.user.role)) return forbidden();
+    if (!["PATIENT", "DOCTOR", "HOSPITAL"].includes(session.user.role)) return forbidden();
 
     const formData = await req.formData();
     const metaRaw = formData.get("meta");
@@ -50,6 +57,10 @@ export async function POST(req: NextRequest) {
 
     const parsed = createMedicalRecordSchema.safeParse(JSON.parse(metaRaw as string));
     if (!parsed.success) return validationError(parsed.error);
+
+    const metaObj = JSON.parse(metaRaw as string);
+    const hospitalName = metaObj.hospitalName as string | undefined;
+    const bookingId = metaObj.bookingId as string | undefined;
 
     let patientId: string;
     let doctorId: string | null = null;
@@ -60,10 +71,12 @@ export async function POST(req: NextRequest) {
       patientId = patient.id;
     } else {
       const pid = formData.get("patientId") as string;
-      if (!pid) return badRequest("patientId required for doctor uploads");
+      if (!pid) return badRequest("patientId required for doctor/hospital uploads");
       patientId = pid;
-      const doctor = await doctorRepository.findByUserId(session.user.id);
-      if (doctor) doctorId = doctor.id;
+      if (session.user.role === "DOCTOR") {
+        const doctor = await doctorRepository.findByUserId(session.user.id);
+        if (doctor) doctorId = doctor.id;
+      }
     }
 
     let fileData: { url: string; key: string; name: string; size: number; mimeType: string } | undefined;
@@ -72,7 +85,7 @@ export async function POST(req: NextRequest) {
       fileData = await storageService.upload(session.user.id, file);
     }
 
-    const record = await medicalRecordRepository.create(patientId, doctorId, parsed.data, fileData);
+    const record = await medicalRecordRepository.create(patientId, doctorId, parsed.data, fileData, { hospitalName, bookingId });
     return created(record);
   } catch (e: unknown) {
     if (e instanceof Error && (e.message.includes("10 MB") || e.message.includes("Only PDF")))

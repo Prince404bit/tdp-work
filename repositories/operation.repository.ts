@@ -4,7 +4,6 @@ import type { OperationStatus } from "@prisma/client";
 const FULL_INCLUDE = {
   patient: { include: { user: true } },
   doctor: { include: { user: true } },
-  wardAdmission: { include: { room: { include: { ward: true } } } },
 } as const;
 
 export const operationRepository = {
@@ -35,10 +34,8 @@ export const operationRepository = {
   },
 
   findTodayByDoctor(doctorId: string) {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const end = new Date(); end.setHours(23, 59, 59, 999);
     return prisma.operation.findMany({
       where: { doctorId, scheduledAt: { gte: start, lte: end } },
       include: FULL_INCLUDE,
@@ -47,10 +44,8 @@ export const operationRepository = {
   },
 
   countTodayByDoctor(doctorId: string) {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const end = new Date(); end.setHours(23, 59, 59, 999);
     return prisma.operation.count({
       where: { doctorId, scheduledAt: { gte: start, lte: end } },
     });
@@ -72,9 +67,10 @@ export const operationRepository = {
   create(data: {
     patientId: string;
     doctorId: string;
-    wardAdmissionId?: string;
+    title: string;
+    description?: string;
     scheduledAt: Date;
-    operationType: string;
+    duration?: number;
     notes?: string;
   }) {
     return prisma.operation.create({ data, include: FULL_INCLUDE });

@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       return paginate(data, total, page, pageSize);
     }
 
-    if (session.user.role === "ADMIN") {
+    if (session.user.role === "ADMIN" || session.user.role === "HOSPITAL") {
       const [data, total] = await operationRepository.findAll(page, pageSize);
       return paginate(data, total, page, pageSize);
     }
@@ -49,20 +49,21 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth();
     if (!session) return unauthorized();
-    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR") return forbidden();
+    if (session.user.role !== "ADMIN" && session.user.role !== "DOCTOR" && session.user.role !== "HOSPITAL") return forbidden();
 
     const body = await req.json();
-    const { patientId, doctorId, wardAdmissionId, scheduledAt, operationType, notes } = body;
-    if (!patientId || !doctorId || !scheduledAt || !operationType) {
-      return badRequest("patientId, doctorId, scheduledAt, operationType required");
+    const { patientId, doctorId, title, description, scheduledAt, duration, notes } = body;
+    if (!patientId || !doctorId || !scheduledAt || !title) {
+      return badRequest("patientId, doctorId, scheduledAt, title required");
     }
 
     const operation = await operationRepository.create({
       patientId,
       doctorId,
-      wardAdmissionId,
+      title,
+      description,
       scheduledAt: new Date(scheduledAt),
-      operationType,
+      duration,
       notes,
     });
     return created(operation);

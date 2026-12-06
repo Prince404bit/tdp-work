@@ -6,7 +6,378 @@ datasource db {
   provider = "postgresql"
 }
 
-// ─── Enums ───────────────────────────────────────────────────────────────────
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  emailVerified       DateTime?
+  name                String?
+  image               String?
+  password            String?
+  role                Role                 @default(PATIENT)
+  isActive            Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  accounts            Account[]
+  admin               Admin?
+  doctor              Doctor?
+  nurse               Nurse?
+  passwordResetTokens PasswordResetToken[]
+  patient             Patient?
+  sessions            Session[]
+  duties              DailyDuty[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expires   DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+model Patient {
+  id                    String             @id @default(cuid())
+  userId                String             @unique
+  globalPatientId       String?            @unique @default(cuid())
+  dateOfBirth           DateTime?
+  gender                Gender?
+  phone                 String?
+  address               String?
+  bloodGroup            String?
+  allergies             String[]
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  category              PatientCategory    @default(NORMAL_VISIT)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  appointments          Appointment[]
+  doseLogs              DoseLog[]
+  records               MedicalRecord[]
+  reminders             MedicineReminder[]
+  wardAdmissions        WardAdmission[]
+  operations            Operation[]
+  hospitalRecords       HospitalPatientRecord[]
+  user                  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("patients")
+}
+
+model Doctor {
+  id              String          @id @default(cuid())
+  userId          String          @unique
+  specialization  String
+  licenseNumber   String          @unique
+  qualification   String?
+  clinicName      String?
+  clinicAddress   String?
+  phone           String?
+  bio             String?
+  yearsExperience Int?
+  consultationFee Decimal?        @db.Decimal(10, 2)
+  availableDays   String[]
+  availableFrom   String?
+  availableTo     String?
+  slotDuration    Int             @default(30)
+  isVerified      Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  appointments    Appointment[]
+  slots           DoctorSlot[]
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  records         MedicalRecord[]
+  operations      Operation[]
+  duties          DailyDuty[]
+
+  @@map("doctors")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("admins")
+}
+
+model Nurse {
+  id            String      @id @default(cuid())
+  userId        String      @unique
+  phone         String?
+  department    String?
+  shift         ShiftType?
+  licenseNumber String?     @unique
+  qualification String?
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  duties        DailyDuty[]
+
+  @@map("nurses")
+}
+
+model Ward {
+  id        String     @id @default(cuid())
+  name      String
+  type      WardType
+  capacity  Int
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  rooms     Room[]
+
+  @@map("wards")
+}
+
+model Room {
+  id         String          @id @default(cuid())
+  wardId     String
+  roomNumber String
+  floor      Int             @default(1)
+  capacity   Int             @default(1)
+  createdAt  DateTime        @default(now())
+  ward       Ward            @relation(fields: [wardId], references: [id], onDelete: Cascade)
+  admissions WardAdmission[]
+
+  @@unique([wardId, roomNumber])
+  @@map("rooms")
+}
+
+model WardAdmission {
+  id           String          @id @default(cuid())
+  patientId    String
+  roomId       String
+  category     PatientCategory @default(NORMAL_WARD)
+  admittedAt   DateTime        @default(now())
+  dischargedAt DateTime?
+  status       AdmissionStatus @default(ADMITTED)
+  notes        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  patient      Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  room         Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("ward_admissions")
+}
+
+model Operation {
+  id          String          @id @default(cuid())
+  patientId   String
+  doctorId    String
+  title       String
+  description String?
+  scheduledAt DateTime
+  duration    Int             @default(60)
+  status      OperationStatus @default(SCHEDULED)
+  notes       String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  patient     Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor      Doctor          @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@map("operations")
+}
+
+model DailyDuty {
+  id         String    @id @default(cuid())
+  userId     String
+  doctorId   String?
+  nurseId    String?
+  date       DateTime  @db.Date
+  shift      ShiftType
+  department String?
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  doctor     Doctor?   @relation(fields: [doctorId], references: [id])
+  nurse      Nurse?    @relation(fields: [nurseId], references: [id])
+
+  @@map("daily_duties")
+}
+
+model DoctorSlot {
+  id          String       @id @default(cuid())
+  doctorId    String
+  date        DateTime     @db.Date
+  startTime   String
+  endTime     String
+  isBooked    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  appointment Appointment?
+  doctor      Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, date, startTime])
+  @@map("doctor_slots")
+}
+
+model Appointment {
+  id          String            @id @default(cuid())
+  bookingId   String?           @unique @default(cuid())
+  patientId   String
+  doctorId    String
+  slotId      String?           @unique
+  scheduledAt DateTime
+  duration    Int               @default(30)
+  status      AppointmentStatus @default(PENDING)
+  reason      String?
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  doctor      Doctor            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patient     Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  slot        DoctorSlot?       @relation(fields: [slotId], references: [id])
+
+  @@map("appointments")
+}
+
+model HospitalPatientRecord {
+  id                String   @id @default(cuid())
+  patientId         String
+  hospitalName      String
+  hospitalPatientId String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  patient           Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, hospitalName])
+  @@map("hospital_patient_records")
+}
+
+model MedicalRecord {
+  id           String     @id @default(cuid())
+  patientId    String
+  doctorId     String?
+  hospitalName String?
+  bookingId    String?
+  type         RecordType
+  title        String
+  description  String?
+  fileUrl      String?
+  fileKey      String?
+  fileName     String?
+  fileSize     Int?
+  mimeType     String?
+  tags         String[]
+  recordedAt   DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  doctor       Doctor?    @relation(fields: [doctorId], references: [id])
+  patient      Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("medical_records")
+}
+
+model MedicineReminder {
+  id           String            @id @default(cuid())
+  patientId    String
+  medicineName String
+  dosage       String
+  frequency    ReminderFrequency
+  times        String[]
+  startDate    DateTime
+  endDate      DateTime?
+  instructions String?
+  color        String?
+  status       ReminderStatus    @default(ACTIVE)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  doseLogs     DoseLog[]
+  patient      Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("medicine_reminders")
+}
+
+model DoseLog {
+  id           String           @id @default(cuid())
+  reminderId   String
+  patientId    String
+  scheduledAt  DateTime
+  takenAt      DateTime?
+  snoozedUntil DateTime?
+  status       DoseStatus
+  notes        String?
+  createdAt    DateTime         @default(now())
+  patient      Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  reminder     MedicineReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@map("dose_logs")
+}
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  channel   NotificationChannel
+  isRead    Boolean             @default(false)
+  sentAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldValues Json?
+  newValues Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
 
 enum Role {
   PATIENT
@@ -42,38 +413,6 @@ enum RecordType {
   OTHER
 }
 
-enum WardType {
-  ICU
-  NORMAL
-  EMERGENCY
-}
-
-enum AdmissionStatus {
-  ADMITTED
-  DISCHARGED
-  TRANSFERRED
-}
-
-enum PatientCategory {
-  ICU
-  EMERGENCY
-  NORMAL_VISIT
-  NORMAL_WARD
-}
-
-enum OperationStatus {
-  SCHEDULED
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
-
-enum ShiftType {
-  MORNING
-  AFTERNOON
-  NIGHT
-}
-
 enum ReminderFrequency {
   ONCE
   DAILY
@@ -102,399 +441,34 @@ enum NotificationChannel {
   BROWSER
 }
 
-// ─── Core Models ─────────────────────────────────────────────────────────────
-
-model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  emailVerified DateTime?
-  name          String?
-  image         String?
-  password      String?
-  role          Role      @default(PATIENT)
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  accounts            Account[]
-  sessions            Session[]
-  patient             Patient?
-  doctor              Doctor?
-  admin               Admin?
-  nurse               Nurse?
-  passwordResetTokens PasswordResetToken[]
-
-  @@map("users")
+enum WardType {
+  ICU
+  NORMAL
+  EMERGENCY
 }
 
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-  @@map("accounts")
+enum PatientCategory {
+  ICU
+  EMERGENCY
+  NORMAL_VISIT
+  NORMAL_WARD
 }
 
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("sessions")
+enum AdmissionStatus {
+  ADMITTED
+  DISCHARGED
+  TRANSFERRED
 }
 
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-
-  @@unique([identifier, token])
-  @@map("verification_tokens")
+enum OperationStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
 }
 
-model PasswordResetToken {
-  id        String   @id @default(cuid())
-  userId    String
-  token     String   @unique
-  expires   DateTime
-  used      Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("password_reset_tokens")
-}
-
-// ─── Patient ─────────────────────────────────────────────────────────────────
-
-model Patient {
-  id                    String    @id @default(cuid())
-  userId                String    @unique
-  dateOfBirth           DateTime?
-  gender                Gender?
-  phone                 String?
-  address               String?
-  bloodGroup            String?
-  allergies             String[]
-  emergencyContactName  String?
-  emergencyContactPhone String?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  appointments   Appointment[]
-  records        MedicalRecord[]
-  reminders      MedicineReminder[]
-  doseLogs       DoseLog[]
-  wardAdmissions WardAdmission[]
-  operations     Operation[]
-
-  @@map("patients")
-}
-
-// ─── Doctor ──────────────────────────────────────────────────────────────────
-
-model Doctor {
-  id              String   @id @default(cuid())
-  userId          String   @unique
-  specialization  String
-  licenseNumber   String   @unique
-  qualification   String?
-  clinicName      String?
-  clinicAddress   String?
-  phone           String?
-  bio             String?
-  yearsExperience Int?
-  consultationFee Decimal? @db.Decimal(10, 2)
-  availableDays   String[]
-  availableFrom   String?
-  availableTo     String?
-  slotDuration    Int      @default(30)
-  isVerified      Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  appointments Appointment[]
-  records      MedicalRecord[]
-  slots        DoctorSlot[]
-  operations   Operation[]
-  duties       DailyDuty[]
-
-  @@map("doctors")
-}
-
-// ─── Nurse ───────────────────────────────────────────────────────────────────
-
-model Nurse {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  department    String
-  licenseNumber String   @unique
-  phone         String?
-  qualification String?
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  duties     DailyDuty[]
-
-  @@map("nurses")
-}
-
-// ─── Admin ───────────────────────────────────────────────────────────────────
-
-model Admin {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("admins")
-}
-
-// ─── Ward / Room ─────────────────────────────────────────────────────────────
-
-model Ward {
-  id        String   @id @default(cuid())
-  name      String
-  type      WardType
-  capacity  Int      @default(10)
-  createdAt DateTime @default(now())
-
-  rooms      Room[]
-
-  @@map("wards")
-}
-
-model Room {
-  id         String   @id @default(cuid())
-  wardId     String
-  roomNumber String
-  floor      Int      @default(1)
-  capacity   Int      @default(1)
-  createdAt  DateTime @default(now())
-
-  ward       Ward             @relation(fields: [wardId], references: [id], onDelete: Cascade)
-  admissions WardAdmission[]
-
-  @@unique([wardId, roomNumber])
-  @@map("rooms")
-}
-
-model WardAdmission {
-  id           String          @id @default(cuid())
-  patientId    String
-  roomId       String
-  category     PatientCategory
-  admittedAt   DateTime        @default(now())
-  dischargedAt DateTime?
-  status       AdmissionStatus @default(ADMITTED)
-  notes        String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-
-  patient    Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  room       Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  operations Operation[]
-
-  @@map("ward_admissions")
-}
-
-// ─── Operation ────────────────────────────────────────────────────────────────
-
-model Operation {
-  id              String          @id @default(cuid())
-  patientId       String
-  doctorId        String
-  wardAdmissionId String?
-  scheduledAt     DateTime
-  operationType   String
-  status          OperationStatus @default(SCHEDULED)
-  notes           String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-
-  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctor        Doctor         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  wardAdmission WardAdmission? @relation(fields: [wardAdmissionId], references: [id], onDelete: SetNull)
-
-  @@map("operations")
-}
-
-// ─── Daily Duty ───────────────────────────────────────────────────────────────
-
-model DailyDuty {
-  id         String    @id @default(cuid())
-  doctorId   String?
-  nurseId    String?
-  department String
-  date       DateTime  @db.Date
-  shift      ShiftType
-  notes      String?
-  createdAt  DateTime  @default(now())
-
-  doctor Doctor? @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  nurse  Nurse?  @relation(fields: [nurseId], references: [id], onDelete: Cascade)
-
-  @@map("daily_duties")
-}
-
-// ─── Doctor Slot ─────────────────────────────────────────────────────────────
-
-model DoctorSlot {
-  id        String   @id @default(cuid())
-  doctorId  String
-  date      DateTime @db.Date
-  startTime String
-  endTime   String
-  isBooked  Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  doctor      Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  appointment Appointment?
-
-  @@unique([doctorId, date, startTime])
-  @@map("doctor_slots")
-}
-
-// ─── Appointment ─────────────────────────────────────────────────────────────
-
-model Appointment {
-  id          String            @id @default(cuid())
-  patientId   String
-  doctorId    String
-  slotId      String?           @unique
-  scheduledAt DateTime
-  duration    Int               @default(30)
-  status      AppointmentStatus @default(PENDING)
-  reason      String?
-  notes       String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-
-  patient Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctor  Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  slot    DoctorSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
-
-  @@map("appointments")
-}
-
-// ─── Medical Records ─────────────────────────────────────────────────────────
-
-model MedicalRecord {
-  id          String     @id @default(cuid())
-  patientId   String
-  doctorId    String?
-  type        RecordType
-  title       String
-  description String?
-  fileUrl     String?
-  fileKey     String?
-  fileName    String?
-  fileSize    Int?
-  mimeType    String?
-  tags        String[]
-  recordedAt  DateTime   @default(now())
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-
-  patient Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctor  Doctor?  @relation(fields: [doctorId], references: [id], onDelete: SetNull)
-
-  @@map("medical_records")
-}
-
-// ─── Medicine Reminder ───────────────────────────────────────────────────────
-
-model MedicineReminder {
-  id           String            @id @default(cuid())
-  patientId    String
-  medicineName String
-  dosage       String
-  frequency    ReminderFrequency
-  times        String[]
-  startDate    DateTime
-  endDate      DateTime?
-  instructions String?
-  color        String?
-  status       ReminderStatus    @default(ACTIVE)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-
-  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doseLogs DoseLog[]
-
-  @@map("medicine_reminders")
-}
-
-// ─── Dose Log ────────────────────────────────────────────────────────────────
-
-model DoseLog {
-  id          String     @id @default(cuid())
-  reminderId  String
-  patientId   String
-  scheduledAt DateTime
-  takenAt     DateTime?
-  snoozedUntil DateTime?
-  status      DoseStatus
-  notes       String?
-  createdAt   DateTime   @default(now())
-
-  reminder MedicineReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
-  patient  Patient          @relation(fields: [patientId], references: [id], onDelete: Cascade)
-
-  @@map("dose_logs")
-}
-
-// ─── Notification ────────────────────────────────────────────────────────────
-
-model Notification {
-  id        String              @id @default(cuid())
-  userId    String
-  title     String
-  body      String
-  channel   NotificationChannel
-  isRead    Boolean             @default(false)
-  sentAt    DateTime?
-  createdAt DateTime            @default(now())
-
-  @@map("notifications")
-}
-
-// ─── Audit Log ───────────────────────────────────────────────────────────────
-
-model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String?
-  action     String
-  entity     String
-  entityId   String?
-  oldValues  Json?
-  newValues  Json?
-  ipAddress  String?
-  userAgent  String?
-  createdAt  DateTime @default(now())
-
-  @@index([userId])
-  @@index([entity, entityId])
-  @@index([createdAt])
-  @@map("audit_logs")
+enum ShiftType {
+  MORNING
+  AFTERNOON
+  NIGHT
 }

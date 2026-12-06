@@ -61,8 +61,9 @@ export default async function AdminDashboardPage() {
 
   // Group nurses by department
   const nursesByDept = allNurses.reduce<Record<string, typeof allNurses>>((acc, n) => {
-    if (!acc[n.department]) acc[n.department] = [];
-    acc[n.department].push(n);
+    const dept = n.department ?? "Unassigned";
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(n);
     return acc;
   }, {});
 

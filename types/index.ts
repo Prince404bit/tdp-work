@@ -14,6 +14,7 @@ import type {
   WardAdmission,
   Operation,
   DailyDuty,
+  HospitalPatientRecord,
 } from "@prisma/client";
 
 export type {
@@ -32,6 +33,7 @@ export type {
   WardAdmission,
   Operation,
   DailyDuty,
+  HospitalPatientRecord,
 };
 
 export type {

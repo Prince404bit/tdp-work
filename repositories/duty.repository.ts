@@ -35,6 +35,7 @@ export const dutyRepository = {
   },
 
   create(data: {
+    userId: string;
     doctorId?: string;
     nurseId?: string;
     department: string;
